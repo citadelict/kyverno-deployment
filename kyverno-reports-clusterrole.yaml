@@ -1,0 +1,39 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: demo-kyverno:reports-controller
+rules:
+  # Namespace-scoped Roles
+  - apiGroups: [""]
+    resources: ["roles", "configmaps", "namespaces", "secrets", "pods"]
+    verbs: ["get", "list", "watch"]
+  # Cluster-scoped Roles
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "clusterroles"]
+    verbs: ["get", "list", "watch"]
+  # Deployments, StatefulSets, ReplicaSets
+  - apiGroups: ["apps"]
+    resources: ["deployments","statefulsets","replicasets"]
+    verbs: ["get","list","watch"]
+  # CustomResourceDefinitions
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get","list","watch"]
+  # Kyverno resources
+  - apiGroups: ["kyverno.io"]
+    resources: ["*"]
+    verbs: ["*"]
+  # Reports (Kyverno, PolicyReports, ClusterPolicyReports)
+  - apiGroups: ["reports.kyverno.io"]
+    resources: ["ephemeralreports","clusterephemeralreports"]
+    verbs: ["create","delete","get","list","patch","update","watch","deletecollection"]
+  - apiGroups: ["wgpolicyk8s.io"]
+    resources: ["policyreports","policyreports/status","clusterpolicyreports","clusterpolicyreports/status"]
+    verbs: ["create","delete","get","list","patch","update","watch","deletecollection"]
+  - apiGroups: ["openreports.io"]
+    resources: ["reports","reports/status","clusterreports","clusterreports/status"]
+    verbs: ["create","delete","get","list","patch","update","watch","deletecollection"]
+  # Events
+  - apiGroups: ["","events.k8s.io"]
+    resources: ["events"]
+    verbs: ["create","patch"]
