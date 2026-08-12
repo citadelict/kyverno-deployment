@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-kyverno-policies
+  namespace: gitops
+spec:
+  project: default
+  source:
+    repoURL: https://example.com/org/eks-kyverno-policies.git
+    targetRevision: main
+    path: kyverno-policies
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo-kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipSchemaValidation=true
+      - CreateNamespace=true
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+      - RespectIgnoreDifferences=true
+      - ServerSideApply=true
+      - Replace=true
+  ignoreDifferences:
+    - group: kyverno.io
+      kind: ClusterPolicyReport
+    - group: kyverno.io
+      kind: PolicyReport
+    - group: kyverno.io
+      kind: AdmissionReport
+    - group: kyverno.io
+      kind: BackgroundScanReport

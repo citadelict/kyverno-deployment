@@ -1,0 +1,82 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-kyverno
+  namespace: gitops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    targetRevision: 3.5.2
+    helm:
+      releaseName: demo-kyverno
+      values: |
+        # Custom values for Kyverno Helm chart
+        installCRDs: true
+        replicaCount: 3
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: demo-kyverno
+        config:
+          resourceFilters:
+            - "[Event,*,*]"
+            - "[Node,*,*]"
+          webhookTimeoutSeconds: 10
+          generateExisting: true
+          enablePolicyReports: true  # Enable ClusterPolicyReport
+          enableAdmissionReports: true  # Enable AdmissionReport
+        rbac:
+          create: true
+          clusterRole:
+            extraResources:
+              - apiGroups: ["networking.k8s.io"]
+                resources: ["networkpolicies"]
+              - apiGroups: ["batch"]
+                resources: ["jobs"]
+              - apiGroups: ["rbac.authorization.k8s.io"]
+                resources: ["roles", "clusterroles"]  # Add for strict-rbac
+        webhooks:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: demo-workload
+            resources:
+              - apiGroups: ["rbac.authorization.k8s.io"]
+                apiVersions: ["v1"]
+                resources: ["roles", "clusterroles"]
+                operations: ["CREATE", "UPDATE"]
+              - apiGroups: [""]
+                apiVersions: ["v1"]
+                resources: ["pods"]
+                operations: ["CREATE", "UPDATE"]
+              - apiGroups: ["apps"]
+                apiVersions: ["v1"]
+                resources: ["deployments"]
+                operations: ["CREATE", "UPDATE"]
+        webhookAnnotations: {}  # Ensure no disabling annotations
+        serviceMonitor:
+          enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo-kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - Replace=true
+      - ServerSideApply=true
+      - PruneLast=true  # Fix syntax
+  ignoreDifferences:
+    - group: kyverno.io
+      kind: ClusterPolicyReport
+    - group: kyverno.io
+      kind: PolicyReport
+    - group: kyverno.io
+      kind: AdmissionReport
+    - group: kyverno.io
+      kind: BackgroundScanReport

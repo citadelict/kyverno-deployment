@@ -1,0 +1,13 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: failing-job-no-limits
+  namespace: demo-workload
+spec:
+  template:
+    spec:
+      containers:
+      - name: worker
+        image: busybox
+        command: ["sleep", "60"]
+      restartPolicy: Never

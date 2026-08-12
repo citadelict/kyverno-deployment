@@ -1,0 +1,83 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: strict-rbac
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: block-excessive-verbs
+      match:
+        any:
+        - resources:
+            kinds:
+              - Role
+              - ClusterRole
+            operations:
+              - CREATE
+              - UPDATE
+      validate:
+        message: "Excessive RBAC verbs like '*' are not allowed on sensitive resources (pods, secrets, configmaps)."
+        foreach:
+          - list: "request.object.rules[]"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ contains(element.verbs, '*') }}"
+                    operator: Equals
+                    value: true
+                any:
+                  - key: "{{ contains(element.resources, 'pods') }}"
+                    operator: Equals
+                    value: true
+                  - key: "{{ contains(element.resources, 'secrets') }}"
+                    operator: Equals
+                    value: true
+                  - key: "{{ contains(element.resources, 'configmaps') }}"
+                    operator: Equals
+                    value: true
+
+    - name: require-nondefault-sa-pods
+      match:
+        any:
+        - resources:
+            kinds:
+              - Pod
+            operations:
+              - CREATE
+              - UPDATE
+            namespaces:
+              - demo-workload
+      validate:
+        message: "Pods in the demo-workload namespace must not use the 'default' ServiceAccount."
+        pattern:
+          spec:
+            serviceAccountName: "!default"
+
+    - name: validate-sa-labels-deployments
+      match:
+        any:
+        - resources:
+            kinds:
+              - Deployment
+            operations:
+              - CREATE
+              - UPDATE
+            namespaces:
+              - demo-workload
+      context:
+        - name: sa
+          apiCall:
+            urlPath: "/api/v1/namespaces/{{ request.object.metadata.namespace }}/serviceaccounts/{{ request.object.spec.template.spec.serviceAccountName }}"
+            jmesPath: "metadata.labels.app || 'none'"
+      validate:
+        message: "Deployment ServiceAccounts in the demo-workload namespace must not be 'default' and must have an app label (microservice or ai-agent)."
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.object.spec.template.spec.serviceAccountName }}"
+                operator: Equals
+                value: "default"
+              - key: "{{ sa }}"
+                operator: NotIn
+                value: ["microservice", "ai-agent"]

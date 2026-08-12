@@ -1,0 +1,58 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: enforce-job-budgets-and-ttl
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-job-resource-limits
+      match:
+        resources:
+          kinds: ["Job"]
+          namespaces: ["demo-workload"]
+      validate:
+        message: "All Jobs must define CPU/memory limits and requests."
+        pattern:
+          spec:
+            template:
+              spec:
+                containers:
+                  - resources:
+                      limits:
+                        cpu: "?*"
+                        memory: "?*"
+                      requests:
+                        cpu: "?*"
+                        memory: "?*"
+
+    - name: require-job-ttl
+      match:
+        resources:
+          kinds: ["Job"]
+          namespaces: ["demo-workload"]
+      validate:
+        message: "Ephemeral Jobs must specify ttlSecondsAfterFinished ≤ 1800."
+        pattern:
+          spec:
+            ttlSecondsAfterFinished: "?*"
+
+    - name: restrict-job-values
+      match:
+        resources:
+          kinds: ["Job"]
+          namespaces: ["demo-workload"]
+      validate:
+        message: "Jobs must not exceed max parallelism or completions."
+        deny:
+          conditions:
+            any:
+              - key: "request.object.spec.completions"
+                operator: GreaterThan
+                value: 10
+              - key: "request.object.spec.parallelism"
+                operator: GreaterThan
+                value: 5
+              - key: "request.object.spec.ttlSecondsAfterFinished"
+                operator: GreaterThan
+                value: 1800
